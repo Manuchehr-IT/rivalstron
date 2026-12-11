@@ -1,0 +1,118 @@
+services:
+  postgres:
+    image: postgres:16.2
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DATABASE__USER}
+      POSTGRES_PASSWORD: ${DATABASE__PASSWORD}
+      POSTGRES_DB: ${DATABASE__NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE__USER} -d ${DATABASE__NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  redis:
+    image: redis:alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  backend:
+    restart: unless-stopped
+    build:
+      context: backend
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+      - backend/.env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rivalstron_backend.rule=Host(`api.${DOMAIN}`)"
+      - "traefik.http.routers.rivalstron_backend.entrypoints=websecure"
+      - "traefik.http.routers.rivalstron_backend.tls=true"
+      - "traefik.http.routers.rivalstron_backend.tls.certresolver=myresolver"
+      - "traefik.http.routers.rivalstron_backend.priority=10"
+      - "traefik.http.services.rivalstron_backend.loadbalancer.server.port=8000"
+    volumes:
+      - ./backend/alembic/versions:/app/alembic/versions
+      - ./backend/logs:/app/logs
+      - ./backend/storage:/app/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network
+      - web
+
+  admin:
+    restart: unless-stopped
+    build:
+      context: frontend/admin
+      dockerfile: Dockerfile.production
+      args:
+        VITE_API_URL: https://api.${DOMAIN}
+        VITE_SHOP_URL: https://${DOMAIN}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rivalstron_admin.rule=Host(`admin.${DOMAIN}`)"
+      - "traefik.http.routers.rivalstron_admin.entrypoints=websecure"
+      - "traefik.http.routers.rivalstron_admin.tls=true"
+      - "traefik.http.routers.rivalstron_admin.tls.certresolver=myresolver"
+      - "traefik.http.routers.rivalstron_admin.priority=10"
+      - "traefik.http.services.rivalstron_admin.loadbalancer.server.port=80"
+    environment:
+      CHOKIDAR_USEPOLLING: true
+    networks:
+      - app-network
+      - web
+
+  shop:
+    restart: unless-stopped
+    build:
+      context: frontend/shop
+      dockerfile: Dockerfile.production
+      args:
+        VITE_API_URL: https://api.${DOMAIN}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rivalstron_shop.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.rivalstron_shop.entrypoints=websecure"
+      - "traefik.http.routers.rivalstron_shop.tls=true"
+      - "traefik.http.routers.rivalstron_shop.tls.certresolver=myresolver"
+      - "traefik.http.routers.rivalstron_shop.priority=10"
+      - "traefik.http.services.rivalstron_shop.loadbalancer.server.port=80"
+    environment:
+      CHOKIDAR_USEPOLLING: true
+    networks:
+      - app-network
+      - web
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  app-network:
+    driver: bridge
+  web:
+    external: true

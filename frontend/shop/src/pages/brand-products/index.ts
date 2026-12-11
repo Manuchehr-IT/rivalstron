@@ -1,0 +1,1 @@
+export { BrandProductsPage } from "./page"

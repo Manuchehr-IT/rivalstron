@@ -1,0 +1,17 @@
+FROM node:20-slim
+
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+
+ARG VITE_SHOP_URL
+ENV VITE_SHOP_URL=$VITE_SHOP_URL
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
+
+COPY . .
+
+CMD ["npm", "run", "dev"]
