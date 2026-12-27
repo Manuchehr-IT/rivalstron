@@ -36,13 +36,12 @@ export function HomePage() {
               Магазин красок и материалов
             </div>
             <h1 className="mb-5 text-balance font-heading text-[34px] font-semibold leading-[1.03] tracking-tight sm:text-[56px]">
-              Подберём краску
+              Автокраски и материалы
               <br />
-              под ваш ремонт — <span className="italic text-accent">по-человечески</span>
+              для <span className="italic text-accent">кузовного ремонта</span>
             </h1>
             <p className="mb-7 max-w-[500px] text-pretty text-[15px] leading-relaxed text-muted-foreground sm:text-lg">
-              Краски, грунты, шпатлёвки и расходники для кузовного ремонта. Расскажите, что нужно — соберём
-              совместимый комплект и объясним порядок работы.
+              Подберём краску по коду или образцу и соберём всё нужное: грунт, шпатлёвку, лак и расходники.
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
